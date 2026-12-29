@@ -1,4 +1,4 @@
-﻿# revit-mcp (MVP)
+# revit-mcp (MVP)
 
 Conecta Claude con Revit 2025. Sin pyRevit, sin paquetes de terceros y sin permisos de administrador.
 
@@ -9,6 +9,31 @@ Claude Desktop â”€â”€stdio/MCPâ”€â”€> mcp_server/revit_mcp_s
                     addin/RevitMcp.cs -> RevitMcp.dll          (add-in propio, dentro de Revit)
 ```
 
+## Arquitectura
+
+Tres capas, cada una en su proceso:
+
+- **Servidor MCP** (mcp_server/revit_mcp_server.py, Python). Habla JSON-RPC con Claude por stdio, un mensaje por linea. Define las 131 herramientas (TOOLS) con su esquema de argumentos y traduce cada llamada en una peticion al add-in. Stdout es solo del protocolo; los logs van a stderr. Protocolos MCP soportados: 2025-06-18, 2025-03-26 y 2024-11-05.
+- **Puente** (ddin/RevitMcp.cs, dentro de Revit). Al cargarse, abre un named pipe evit-mcp-<pid>-<nonce> y lo anota en ~/.revit-mcp/instances. Cada conexion recibe una linea JSON {"method", "params"} y responde {"ok", "result"}. Las peticiones se encolan y se ejecutan en un ExternalEvent, porque la API de Revit solo puede usarse en su hilo principal. El pipe solo admite al usuario de Windows que lo creo.
+- **Logica por dominio** (ddin/*.cs). Cada archivo agrupa las herramientas de un tema: Plumbing y PipeNetwork (tuberias), Electrical (circuitos y tableros), ArchDocs (planos y cotas), Review (revision del modelo), Sheets (laminas), Families y FamilyMaker (familias .rfa), Materials, Modeling, Documentation, Layers, Exports, Verify, entre otros.
+
+Flujo de una herramienta:
+
+1. Claude llama a una herramienta con sus argumentos.
+2. El servidor valida los argumentos y busca la instancia de Revit abierta.
+3. Envia el metodo y los parametros por el pipe y espera la respuesta (30 s por defecto; 180 s en operaciones lentas).
+4. El add-in ejecuta la operacion sobre el documento activo dentro de Revit.
+5. La respuesta vuelve como JSON. Si pasa de 32 KB se recorta para proteger el contexto de Claude.
+
+Estructura del repositorio:
+
+`
+mcp_server/   servidor MCP (Python, solo stdlib)
+addin/        add-in de Revit (C#) y build.ps1
+tests/        pruebas en vivo contra Revit abierto y pruebas del servidor (test_server.py)
+profiles/     perfiles de plantillas de proyecto
+tools/        utilidades (familykit.py)
+`
 ## Dependencias (todas ya presentes en el equipo)
 | Para | Se usa | Instalado |
 |---|---|---|
@@ -43,7 +68,7 @@ Genera `addin\bin\RevitMcp.dll` y `addin\bin\RevitMcp.addin`. Con Revit cerrado 
 
 No hay token ni puerto que configurar: el servidor MCP encuentra solo el Revit abierto.
 
-## Tools (108)
+## Tools (131)
 Lectura: `get_context`, `get_project_info`, `list_levels`, `list_views`, `list_sheets`, `list_wall_types`,
 `list_floor_types`, `get_selection`, `get_elements_by_category`, `get_element_parameters`.
 Escritura: `set_parameter`, `select_elements`, `delete_elements` (exige `confirm=true`, max. 50),
@@ -61,8 +86,6 @@ Escritura: `set_parameter`, `select_elements`, `delete_elements` (exige `confirm
   - `review_model` avisa de tuberias sanitarias horizontales con menos de 1 % de pendiente.
 - **Materiales y 3D:** `list_materials`, `create_material` (color/brillo/transparencia), `create_type_with_material`
   (tipo de muro o piso de una capa con ese material), `create_view_3d`, `set_view_style` y `create_mesh_shape` (geometria libre: caras planas con material, hasta 4000 por llamada).
-  Ejemplo completo: `tests/build_soumaya.py` levanta el Museo Soumaya (superficie continua en reloj de arena, techo inclinado,
-  5,512 placas hexagonales de aluminio, losas y plaza) en `proyectos/Museo_Soumaya_prueba.rvt`.
 - **Tablas, alzados y cotas:**
   - `list_schedule_fields` / `create_schedule` / `get_schedule_data`: crea tablas de planificacion de una categoria
     (campos, orden, filtros de texto), lee su contenido y colocalas en laminas con `place_view_on_sheet`.
@@ -183,7 +206,7 @@ Si Revit se cierra a la fuerza el archivo se queda: no estorba, solo se consulta
 archivos recientes (empujando los tuyos). Ejecutalas solo cuando haga falta y, al terminar, con Revit cerrado,
 corre `python tests/clean_recent.py` (quita solo esas entradas, hace copia de `Revit.ini`).
 
-### Notas: cortes, materiales y mallas (Museo Soumaya de prueba)
+### Notas: cortes, materiales y mallas (ejemplo de prueba)
 - `create_section` (scale, detail_level, style), `set_elements_visibility`, `create_material`, `create_type_with_material`, `create_mesh_shape`, `create_view_3d`, `set_view_style`.
 - El plano de corte de una secciÃ³n estÃ¡ en `Origin + Min.Z*BasisZ`.
 - Las mallas (DirectShape no cerrado) no se cortan; usar `mode: solid` con cascarones cerrados.
@@ -241,7 +264,7 @@ puertas y ventanas, tres habitaciones con areas comprobadas, pisos, cubierta, es
 - Pruebas: `python tests/casa_live.py` y `python tests/puerta_live.py` (con Revit abierto y sin documentos; luego `python tests/clean_recent.py`).
 
 ### Instalacion electrica (118 herramientas)
-Agregado el 2026-12-26. Probado en Revit 2025 con `python tests/electrico_live.py` (Revit abierto y sin documentos): todo OK. Usado en un departamento real: 65 elementos, 11 circuitos y 3 laminas.
+Probado en Revit 2025 con `python tests/electrico_live.py` (Revit abierto y sin documentos): todo OK. Usado en un departamento real: 65 elementos, 11 circuitos y 3 laminas.
 - `create_electrical_family`: familia con caja, simbolo de planta y conector (luminarias, contactos, apagadores, minisplit, tablero), basada en nivel.
 - `setup_panel` -> `create_circuit` -> `list_circuits` / `create_panel_schedule`: sistema 220/127 V, circuitos con interruptor, cargas por fase y cuadro.
 - `create_drafting_view` + `draw_detail_lines` + `create_text_note` (tamano, alineacion, giro y ancho): diagrama unifilar y rotulos.
@@ -252,7 +275,7 @@ Agregado el 2026-12-26. Probado en Revit 2025 con `python tests/electrico_live.p
 - No calcula demanda, calibres ni caida de tension: eso se hace fuera y lo revisa quien firma.
 
 ### Instalacion hidrosanitaria (122 herramientas)
-Agregado el 2026-12-27. Probado en Revit 2025 con `python tests/red_live.py` (Revit abierto y sin documentos): todo OK. Usado en un departamento real: 90 tubos, 80 piezas y 4 laminas.
+Probado en Revit 2025 con `python tests/red_live.py` (Revit abierto y sin documentos): todo OK. Usado en un departamento real: 90 tubos, 80 piezas y 4 laminas.
 - `create_pipe_network`: de una lista de tramos (inicio, fin, diametro, sistema) a tuberia unida con codos, T, cruces, reducciones e Y. Parte los tramos donde llega un ramal. Si un punto no se puede unir no deja nada; `allow_unjoined` lo coloca y dice cual fallo. Tambien informa las reducciones que Revit agrega solo.
 - `create_pipe_wye_family`: Y o T inclinada (30 a 89 grados). Hace falta para el drenaje: la T de Revit solo acepta ~90 grados y con 2 % de pendiente ya la rechaza.
 - `configure_pipe_system`: sistema con color, abreviatura, tipo de linea y grosor. `calculate_flow: false` apaga el calculo de flujo de Revit y sus avisos.
@@ -261,7 +284,7 @@ Agregado el 2026-12-27. Probado en Revit 2025 con `python tests/red_live.py` (Re
 - No calcula gastos, presiones ni pendientes: eso se hace fuera y lo revisa quien firma. No abras un proyecto en los primeros ~10 s de Revit: una vez se cerro solo mientras seguia cargando.
 
 ### Planos arquitectonicos (131 herramientas)
-Agregado el 2026-12-27. Probado en Revit 2025 con `python tests/planos_live.py` (Revit abierto y sin documentos): todo OK. Usado en un departamento real: 6 laminas con espacios, cotas, niveles, 4 cortes, 4 fachadas y una escalera exterior.
+Probado en Revit 2025 con `python tests/planos_live.py` (Revit abierto y sin documentos): todo OK. Usado en un departamento real: 6 laminas con espacios, cotas, niveles, 4 cortes, 4 fachadas y una escalera exterior.
 - `create_room_separation`: lineas que separan espacios abiertos; `tag_elements` acepta el punto y el tipo de cada etiqueta, tambien en cortes.
 - `create_dimension_chain`: cadena de cotas en metros por coordenadas (`at`): busca la cara de muro, losa, vano o escalera (o una linea de detalle) en cada una y falla si no la encuentra.
 - `create_spot_elevation`: nivel de piso (N.P.T.) en plantas y cortes; con `on_levels` rotula en metros las lineas de nivel. `set_level_extents` recorta esas lineas solo en una vista.
