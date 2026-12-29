@@ -1,0 +1,20 @@
+{
+  "description": "Arranque de una vivienda: niveles de planta alta y azotea, materiales comunes y tipos de muro/piso con capas.",
+  "steps": [
+    {"tool": "create_level", "arguments": {"name": "Planta alta", "elevation_m": 3.0}},
+    {"tool": "create_level", "arguments": {"name": "Azotea", "elevation_m": 6.0}},
+    {"tool": "create_material", "arguments": {"name": "Concreto armado", "color": [150, 150, 148], "material_class": "Concrete"}},
+    {"tool": "create_material", "arguments": {"name": "Tabique rojo", "color": [176, 96, 72], "material_class": "Masonry"}},
+    {"tool": "create_material", "arguments": {"name": "Aislante termico", "color": [236, 200, 70], "material_class": "Generic"}},
+    {"tool": "create_material", "arguments": {"name": "Yeso", "color": [240, 240, 235], "material_class": "Plaster"}},
+    {"tool": "create_material", "arguments": {"name": "Aplanado exterior", "color": [214, 204, 186], "material_class": "Plaster"}},
+    {"tool": "create_layered_type", "arguments": {"category": "wall", "name": "Muro exterior 3 capas", "layers": [
+      {"material": "Aplanado exterior", "thickness_mm": 20, "function": "finish1"},
+      {"material": "Tabique rojo", "thickness_mm": 140, "function": "structure"},
+      {"material": "Aislante termico", "thickness_mm": 40, "function": "insulation"},
+      {"material": "Yeso", "thickness_mm": 15, "function": "finish2"}]}},
+    {"tool": "create_layered_type", "arguments": {"category": "floor", "name": "Losa de entrepiso 3 capas", "layers": [
+      {"material": "Yeso", "thickness_mm": 20, "function": "finish1"},
+      {"material": "Concreto armado", "thickness_mm": 120, "function": "structure"}]}}
+  ]
+}

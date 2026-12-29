@@ -1,0 +1,11 @@
+{
+  "description": "Niveles cada 7.5 m y materiales metalicos y de piedra para maquetas de museo/edificio singular.",
+  "steps": [
+    {"tool": "create_level", "arguments": {"name": "Museo N2", "elevation_m": 7.5}},
+    {"tool": "create_level", "arguments": {"name": "Museo N3", "elevation_m": 15.0}},
+    {"tool": "create_level", "arguments": {"name": "Museo N4", "elevation_m": 22.5}},
+    {"tool": "create_material", "arguments": {"name": "Aluminio anodizado", "color": [200, 204, 212], "shininess": 120, "smoothness": 90, "material_class": "Metal"}},
+    {"tool": "create_material", "arguments": {"name": "Piedra de plaza", "color": [205, 196, 178], "material_class": "Stone"}},
+    {"tool": "create_type_with_material", "arguments": {"category": "floor", "name": "Losa de museo", "material": "Concreto armado", "thickness_mm": 250}}
+  ]
+}

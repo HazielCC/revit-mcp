@@ -1,0 +1,25 @@
+# Proyectos de Revit y respaldos (pesados y personales)
+proyectos/*.rvt
+proyectos/*.rfa
+proyectos/_mcp_backups/
+*.0001.rvt
+# Compilados
+addin/bin/
+addin/obj/
+__pycache__/
+*.pyc
+# Secretos / estado local
+token.txt
+*.log
+.claude/
+extension/
+
+# Documentos internos (no publicar)
+docs/
+
+proyectos/
+tests/build_soumaya.py
+tests/colorear_soumaya.py
+tests/cortes_soumaya.py
+tests/detalle_soumaya.py
+tests/export_cortes.py

@@ -1,0 +1,3 @@
+﻿# El servidor MCP (mcp_server/) usa solo la biblioteca estandar de Python 3.12.
+# No hay paquetes externos que instalar.
+# El add-in (addin/) compila contra Revit 2025: RevitAPI.dll y RevitAPIUI.dll de C:\Program Files\Autodesk\Revit 2025.

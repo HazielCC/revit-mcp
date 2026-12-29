@@ -1,0 +1,8 @@
+﻿{
+  "mcpServers": {
+    "revit": {
+      "command": "C:\\Users\\TU_USUARIO\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+      "args": ["-I", "<RUTA_REVIT_MCP>\\mcp_server\\revit_mcp_server.py"]
+    }
+  }
+}
